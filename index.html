@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro de Usuarios - MariaDB & Email Interactivo</title>
+  
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  
+  <style>
+    body {
+      display: flex;
+      min-height: 100vh;
+      flex-direction: column;
+      background-color: #f4f6f8;
+    }
+    main { flex: 1 0 auto; }
+    .hero-section {
+      background: linear-gradient(135deg, #00897b 0%, #004d40 100%);
+      color: white;
+      padding: 60px 0;
+      margin-bottom: 30px;
+    }
+    .card-form { padding: 20px; border-radius: 8px; }
+    .table-container { margin-top: 30px; }
+    .btn-action { cursor: pointer; margin: 0 2px; }
+  </style>
+</head>
+<body>
+
+  <header class="hero-section center-align">
+    <div class="container">
+      <h3 class="white-text bold">Registro de Usuarios</h3>
+      <p class="flow-text light teal-text text-lighten-4">
+        Gestión conectada a servidor.
+      </p>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="row">
+      
+      <!-- Formulario -->
+      <div class="col s12 m5">
+        <div class="card white card-form z-depth-2">
+          <h5 id="form-title" class="teal-text text-darken-2 center-align">
+            <i class="material-icons left">person_add</i>Nuevo Registro
+          </h5>
+          
+          <form id="userForm">
+            <input type="hidden" id="editIndex" value="-1">
+
+            <div class="input-field">
+              <i class="material-icons prefix">account_circle</i>
+              <input type="text" id="nombre" class="validate" required>
+              <label for="nombre">Nombre Completo</label>
+            </div>
+
+            <div class="input-field">
+              <i class="material-icons prefix">email</i>
+              <input type="email" id="email" class="validate" required>
+              <label for="email">Correo Electrónico</label>
+            </div>
+
+            <div class="input-field">
+              <i class="material-icons prefix">phone</i>
+              <input type="tel" id="telefono" class="validate" required>
+              <label for="telefono">Teléfono</label>
+            </div>
+
+            <div class="center-align" style="margin-top: 20px;">
+              <button type="submit" id="btn-save" class="btn waves-effect waves-light teal darken-1 btn-large" style="width: 100%;">
+                Guardar <i class="material-icons right">save</i>
+              </button>
+              <button type="button" id="btn-cancel" class="btn waves-effect waves-light grey btn-large" style="width: 100%; display: none; margin-top: 10px;">
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Tabla de Registros -->
+      <div class="col s12 m7">
+        <div class="card white card-form z-depth-2">
+          <h5 class="teal-text text-darken-2 center-align">
+            <i class="material-icons left">list</i>Usuarios Registrados
+          </h5>
+          
+          <div class="table-container responsive-table">
+            <table class="highlight">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Correo</th>
+                  <th>Teléfono</th>
+                  <th class="center-align">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="userTableBody">
+              </tbody>
+            </table>
+          </div>
+          
+          <div id="no-data-msg" class="center-align grey-text text-darken-1" style="padding: 20px; display: none;">
+            No hay registros guardados en el servidor.
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Modal Ventana Emergente para Redactar Correo -->
+  <div id="emailModal" class="modal">
+    <div class="modal-content">
+      <h4 class="teal-text text-darken-2"><i class="material-icons left">email</i>Redactar Correo Electrónico</h4>
+      <p class="grey-text">Completa la información para enviar el correo al destinatario seleccionado.</p>
+      
+      <div class="row" style="margin-bottom: 0;">
+        <div class="input-field col s12">
+          <input type="email" id="modal_to" readonly>
+          <label for="modal_to" class="active">Destinatario (Para:)</label>
+        </div>
+        <div class="input-field col s12">
+          <input type="text" id="modal_subject" value="Información de Registro">
+          <label for="modal_subject" class="active">Asunto</label>
+        </div>
+        <div class="input-field col s12">
+          <textarea id="modal_message" class="materialize-textarea" style="min-height: 100px;"></textarea>
+          <label for="modal_message" class="active">Mensaje a Enviar</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <a href="#!" class="modal-close waves-effect waves-grey btn-flat">Cancelar</a>
+      <button type="button" id="btn-send-email" class="btn waves-effect waves-light green darken-1">
+        Enviar Correo <i class="material-icons right">send</i>
+      </button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      // Inicializar el modal de Materialize
+      const modalElement = document.getElementById('emailModal');
+      const emailModalInstance = M.Modal.init(modalElement);
+
+      const userForm = document.getElementById('userForm');
+      const nombreInput = document.getElementById('nombre');
+      const emailInput = document.getElementById('email');
+      const telefonoInput = document.getElementById('telefono');
+      const editIndexInput = document.getElementById('editIndex');
+      const userTableBody = document.getElementById('userTableBody');
+      const noDataMsg = document.getElementById('no-data-msg');
+      const formTitle = document.getElementById('form-title');
+      const btnSave = document.getElementById('btn-save');
+      const btnCancel = document.getElementById('btn-cancel');
+
+      // Campos del Modal
+      const modalTo = document.getElementById('modal_to');
+      const modalSubject = document.getElementById('modal_subject');
+      const modalMessage = document.getElementById('modal_message');
+      const btnSendEmail = document.getElementById('btn-send-email');
+
+      const renderTable = async () => {
+        try {
+          const res = await fetch('api.php?action=list');
+          const users = await res.json();
+          userTableBody.innerHTML = '';
+
+          if (users.length === 0) {
+            noDataMsg.style.display = 'block';
+            return;
+          }
+
+          noDataMsg.style.display = 'none';
+
+          users.forEach((user) => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+              <td>${escapeHTML(user.nombre)}</td>
+              <td>${escapeHTML(user.email)}</td>
+              <td>${escapeHTML(user.telefono)}</td>
+              <td class="center-align">
+                <a class="btn-floating btn-small waves-effect waves-light green btn-action" onclick="openEmailModal('${escapeHTML(user.email)}', '${escapeHTML(user.nombre)}', '${escapeHTML(user.telefono)}')" title="Redactar y Enviar Correo">
+                  <i class="material-icons">email</i>
+                </a>
+                <a class="btn-floating btn-small waves-effect waves-light orange btn-action" onclick="editUser(${user.id}, '${escapeHTML(user.nombre)}', '${escapeHTML(user.email)}', '${escapeHTML(user.telefono)}')" title="Editar">
+                  <i class="material-icons">edit</i>
+                </a>
+                <a class="btn-floating btn-small waves-effect waves-light red btn-action" onclick="deleteUser(${user.id})" title="Eliminar">
+                  <i class="material-icons">delete</i>
+                </a>
+              </td>
+            `;
+            userTableBody.appendChild(row);
+          });
+        } catch (error) {
+          M.toast({html: 'Error al obtener datos del servidor.', classes: 'red'});
+        }
+      };
+
+      const escapeHTML = (str) => {
+        return str.replace(/[&<>'"]/g, 
+          tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+        );
+      };
+
+      userForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const payload = {
+          id: parseInt(editIndexInput.value),
+          nombre: nombreInput.value.trim(),
+          email: emailInput.value.trim(),
+          telefono: telefonoInput.value.trim()
+        };
+
+        const res = await fetch('api.php?action=save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          M.toast({html: 'Guardado correctamente en MariaDB.', classes: 'teal'});
+          resetForm();
+          renderTable();
+        } else {
+          M.toast({html: 'Error al guardar.', classes: 'red'});
+        }
+      });
+
+      window.editUser = (id, nombre, email, telefono) => {
+        nombreInput.value = nombre;
+        emailInput.value = email;
+        telefonoInput.value = telefono;
+        editIndexInput.value = id;
+
+        M.updateTextFields();
+
+        formTitle.innerHTML = '<i class="material-icons left">edit</i>Editar Registro';
+        btnSave.innerHTML = 'Actualizar <i class="material-icons right">sync</i>';
+        btnSave.classList.replace('teal', 'blue');
+        btnCancel.style.display = 'inline-block';
+      };
+
+      window.deleteUser = async (id) => {
+        if (confirm('¿Deseas eliminar este registro de la base de datos?')) {
+          const res = await fetch(`api.php?action=delete&id=${id}`);
+          const data = await res.json();
+          if (data.success) {
+            M.toast({html: 'Registro eliminado.', classes: 'orange darken-3'});
+            renderTable();
+          }
+        }
+      };
+
+      // Abrir Modal de Redacción de Correo
+      window.openEmailModal = (email, nombre, telefono) => {
+        modalTo.value = email;
+        modalSubject.value = `Información para ${nombre}`;
+        modalMessage.value = `Hola ${nombre},\n\nTe notificamos que tus datos han sido registrados en nuestro sistema:\n- Correo: ${email}\n- Teléfono: ${telefono}\n\nEscribe aquí cualquier mensaje adicional...`;
+        
+        M.updateTextFields();
+        M.textareaAutoResize(modalMessage);
+        emailModalInstance.open();
+      };
+
+      // Manejar el clic del botón Enviar en el Modal
+      btnSendEmail.addEventListener('click', async () => {
+        const to = modalTo.value.trim();
+        const subject = modalSubject.value.trim();
+        const message = modalMessage.value.trim();
+
+        if (!to || !subject || !message) {
+          M.toast({html: 'Por favor, llena todos los campos del correo.', classes: 'orange'});
+          return;
+        }
+
+        M.toast({html: 'Enviando correo...', classes: 'blue'});
+
+        const res = await fetch('api.php?action=send_email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to, subject, message })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          M.toast({html: '¡Correo enviado con éxito!', classes: 'green'});
+          emailModalInstance.close();
+        } else {
+          M.toast({html: data.message || 'Error al enviar correo.', classes: 'red'});
+        }
+      });
+
+      btnCancel.addEventListener('click', () => resetForm());
+
+      const resetForm = () => {
+        userForm.reset();
+        editIndexInput.value = '-1';
+        formTitle.innerHTML = '<i class="material-icons left">person_add</i>Nuevo Registro';
+        btnSave.innerHTML = 'Guardar <i class="material-icons right">save</i>';
+        btnSave.classList.replace('blue', 'teal');
+        btnCancel.style.display = 'none';
+        
+        nombreInput.classList.remove('valid', 'invalid');
+        emailInput.classList.remove('valid', 'invalid');
+        telefonoInput.classList.remove('valid', 'invalid');
+        
+        M.updateTextFields();
+      };
+
+      renderTable();
+    });
+  </script>
+</body>
+</html>

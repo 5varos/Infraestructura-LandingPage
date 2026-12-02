@@ -1,0 +1,11 @@
+# Credenciales reales
+.env
+
+# Respaldos y volúmenes locales
+*.sql
+*.tar.gz
+db_data/
+
+# Archivos de sistema y logs
+.DS_Store
+*.log
