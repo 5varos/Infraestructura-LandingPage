@@ -35,7 +35,7 @@ Servicio web (Landing Page) desplegado mediante contenedores Docker en AWS EC2 c
 ## Respaldo y Restauracion de Base de Datos
 
 * Generar respaldo (Backup):
-  sudo docker exec base_datos mariadb-dump -u root -p"$MARIADB_ROOT_PASSWORD" mi_base_datos > respaldo_mi_base_datos_$(date +%F).sql
+  sudo docker exec base_datos mariadb-dump -u root -p"$MARIADB_ROOT_PASSWORD" registro_db > respaldo_registro_db_$(date +%F).sql
 
 * Restaurar respaldo (Restore):
-  cat respaldo_mi_base_datos_YYYY-MM-DD.sql | sudo docker exec -i base_datos mariadb -u root -p"$MARIADB_ROOT_PASSWORD" mi_base_datos
+  cat respaldo_registro_db_YYYY-MM-DD.sql | sudo docker exec -i base_datos mariadb -u root -p"$MARIADB_ROOT_PASSWORD" registro_db
